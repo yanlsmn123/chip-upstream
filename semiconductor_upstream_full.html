@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>半导体上游材料全景追踪 | 从一级到三级</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+* {margin:0;padding:0;box-sizing:border-box}
+:root {--bg:#0a0a0f;--card:#111118;--text:#e8e8e8;--muted:#8888a0;--red:#ff4757;--gold:#ffd700;--green:#2ed573;--cyan:#4ECDC4;--border:#222233}
+body {background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;overflow-x:hidden}
+#particles {position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.hero {position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2rem}
+.hero::before {content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:600px;height:600px;background:radial-gradient(circle,rgba(255,71,87,0.12) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite;z-index:-1}
+@keyframes pulse {0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.6}50%{transform:translate(-50%,-50%) scale(1.2);opacity:1}}
+.hero-badge {display:inline-flex;align-items:center;gap:8px;padding:8px 20px;border-radius:50px;background:rgba(255,71,87,0.15);border:1px solid rgba(255,71,87,0.3);color:var(--red);font-size:14px;font-weight:600;letter-spacing:2px;margin-bottom:2rem;animation:fadeInDown 1s ease}
+.hero-badge::before {content:'';width:8px;height:8px;border-radius:50%;background:var(--red);animation:blink 2s infinite}
+@keyframes blink {0%,100%{opacity:1}50%{opacity:.3}}
+.hero-title {font-size:clamp(2.5rem,8vw,5rem);font-weight:900;line-height:1.1;margin-bottom:1rem;background:linear-gradient(135deg,#fff 0%,var(--red) 50%,var(--gold) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:fadeInUp 1s ease .3s both}
+.hero-subtitle {font-size:clamp(1rem,3vw,1.4rem);color:var(--muted);max-width:750px;margin-bottom:3rem;animation:fadeInUp 1s ease .6s both}
+.hero-stats {display:flex;gap:3rem;animation:fadeInUp 1s ease .9s both;flex-wrap:wrap;justify-content:center}
+.hero-stat-value {font-size:2.5rem;font-weight:800;color:var(--red);line-height:1}
+.hero-stat-label {font-size:.85rem;color:var(--muted);margin-top:.5rem;letter-spacing:1px}
+@keyframes fadeInDown {from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeInUp {from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+.scroll-hint {position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--muted);font-size:12px;animation:bounce 2s infinite}
+@keyframes bounce {0%,20%,50%,80%,100%{transform:translateX(-50%) translateY(0)}40%{transform:translateX(-50%) translateY(-10px)}60%{transform:translateX(-50%) translateY(-5px)}}
+.scroll-hint svg {width:24px;height:24px;stroke:var(--red);fill:none;stroke-width:2}
+.section {position:relative;z-index:1;padding:60px 5vw;max-width:1400px;margin:0 auto}
+.section-title {font-size:clamp(1.5rem,4vw,2.5rem);font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:1rem}
+.section-title::before {content:'';width:4px;height:32px;background:linear-gradient(to bottom,var(--red),var(--gold));border-radius:2px}
+.section-desc {color:var(--muted);margin-bottom:2rem;font-size:1.05rem}
+.tabs {display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:2rem}
+.tab {padding:8px 20px;border-radius:50px;border:1px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;transition:all .3s;font-size:.9rem;font-weight:600}
+.tab:hover {border-color:var(--red);color:var(--text)}
+.tab.active {background:var(--red);color:#fff;border-color:var(--red)}
+.cards-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1.2rem;margin-bottom:3rem;min-height:200px}
+.card {background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.3rem;transition:all .3s;position:relative;overflow:hidden;cursor:pointer;opacity:0;transform:translateY(30px)}
+.card.visible {opacity:1;transform:translateY(0);transition:all .6s ease}
+.card:hover {transform:translateY(-5px);border-color:var(--red);box-shadow:0 20px 40px rgba(255,71,87,0.1)}
+.card::after {content:'';position:absolute;top:0;left:0;width:100%;height:3px;background:linear-gradient(90deg,var(--red),var(--gold));opacity:0;transition:opacity .3s}
+.card:hover::after {opacity:1}
+.card-header {display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.8rem}
+.card-symbol {font-size:1.8rem;font-weight:900;color:var(--red);opacity:.3}
+.card-badge {padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;background:rgba(46,213,115,0.15);color:var(--green)}
+.card-badge.neg {background:rgba(255,71,87,0.15);color:var(--red)}
+.card-badge.info {background:rgba(78,205,196,0.15);color:var(--cyan)}
+.card-name {font-size:1.15rem;font-weight:700;margin-bottom:.2rem}
+.card-name-en {font-size:.8rem;color:var(--muted);margin-bottom:.8rem}
+.card-change {font-size:2.2rem;font-weight:800;line-height:1;margin-bottom:.3rem}
+.card-change.up {color:var(--green)}
+.card-change.down {color:var(--red)}
+.card-desc {font-size:.85rem;color:var(--muted);margin-bottom:.8rem}
+.card-footer {display:flex;justify-content:space-between;align-items:center;padding-top:.8rem;border-top:1px solid var(--border);font-size:.8rem}
+.card-supply {color:var(--gold);font-weight:600}
+.chart-container {background:var(--card);border:1px solid var(--border);border-radius:16px;padding:1.5rem;margin-bottom:2rem}
+.chart-title {font-size:1.1rem;font-weight:600;margin-bottom:1rem}
+.chart {width:100%;height:450px}
+.timeline {position:relative;padding-left:2.5rem}
+.timeline::before {content:'';position:absolute;left:8px;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--red),var(--gold),transparent)}
+.timeline-item {position:relative;margin-bottom:2rem;padding:1.2rem;background:var(--card);border:1px solid var(--border);border-radius:12px;transition:all .3s;opacity:0;transform:translateY(30px)}
+.timeline-item.visible {opacity:1;transform:translateY(0);transition:all .6s ease}
+.timeline-item:hover {border-color:var(--red);transform:translateX(5px)}
+.timeline-item::before {content:'';position:absolute;left:-30px;top:1.4rem;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg);box-shadow:0 0 0 3px rgba(255,71,87,0.3)}
+.timeline-date {font-size:.8rem;color:var(--red);font-weight:600;margin-bottom:.3rem;letter-spacing:1px}
+.timeline-title {font-size:1.1rem;font-weight:700;margin-bottom:.3rem}
+.timeline-desc {color:var(--muted);font-size:.9rem;line-height:1.5}
+.overview-table {width:100%;border-collapse:collapse;margin-bottom:2rem;font-size:.85rem}
+.overview-table th,.overview-table td {padding:.7rem;text-align:center;border-bottom:1px solid var(--border)}
+.overview-table th {color:var(--muted);font-weight:600;font-size:.75rem;letter-spacing:1px}
+.overview-table td:first-child {text-align:left;font-weight:600}
+.overview-table td {font-weight:700}
+.cell-up {color:var(--green)}
+.cell-down {color:var(--red)}
+.cell-high {color:var(--red)}
+.cell-med {color:var(--gold)}
+.cell-low {color:var(--green)}
+.level-tag {display:inline-block;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:700;margin-left:6px}
+.level-1 {background:rgba(255,71,87,0.2);color:var(--red)}
+.level-2 {background:rgba(255,215,0,0.2);color:var(--gold)}
+.level-3 {background:rgba(78,205,196,0.2);color:var(--cyan)}
+.footer {text-align:center;padding:3rem 2rem;color:var(--muted);font-size:.8rem;border-top:1px solid var(--border);position:relative;z-index:1}
+@media (max-width:768px) {.hero-stats{gap:1.5rem}.hero-stat-value{font-size:1.75rem}.cards-grid{grid-template-columns:1fr}.section{padding:40px 1rem}.chart{height:350px}.overview-table{font-size:.75rem}.overview-table th,.overview-table td{padding:.5rem}}
+</style>
+</head>
+<body>
+<canvas id="particles"></canvas>
+
+<section class="hero">
+  <div class="hero-badge">LIVE TRACKING</div>
+  <h1 class="hero-title">半导体上游材料全景</h1>
+  <p class="hero-subtitle">从一级战略金属到三级电子化学品，全面追踪中国半导体产业链上游。B300卡脖子？我们卡回去！</p>
+  <div class="hero-stats">
+    <div class="hero-stat"><div class="hero-stat-value">33</div><div class="hero-stat-label">追踪品种</div></div>
+    <div class="hero-stat"><div class="hero-stat-value">6</div><div class="hero-stat-label">大类别</div></div>
+    <div class="hero-stat"><div class="hero-stat-value">232%</div><div class="hero-stat-label">六氟化钨涨幅</div></div>
+  </div>
+  <div class="scroll-hint"><span>向下滚动探索数据</span><svg viewBox="0 0 24 24"><path d="M7 13l5 5 5-5M7 6l5 5 5-5"/></svg></div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">半导体上游材料涨幅概览</h2>
+  <p class="section-desc">覆盖一级战略金属（镓、锗、钨等）、二级电子特气（六氟化钨、三氟化氮等）、三级湿电子化学品与光刻胶（氢氟酸、硫酸、ArF光刻胶等）。</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="cards-grid" id="cards-grid"></div>
+</section>
+
+<section class="section">
+  <div class="chart-container"><div class="chart-title">📈 价格走势对比（基准 = 100，2023年6月）</div><div id="main-chart" class="chart"></div></div>
+</section>
+
+<section class="section">
+  <div class="chart-container"><div class="chart-title">📊 累计涨幅排名</div><div id="bar-chart" class="chart" style="height:420px"></div></div>
+</section>
+
+<section class="section">
+  <div class="chart-container"><div class="chart-title">🎯 半导体材料价值量占比</div><div id="pie-chart" class="chart" style="height:400px"></div></div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">管制政策与地缘事件时间线</h2>
+  <p class="section-desc">从2023年7月金属管制到2026年氦气地缘危机，半导体上游材料供应链博弈不断升级。</p>
+  <div class="timeline" id="timeline"></div>
+</section>
+
+<section class="section">
+  <h2 class="section-title">全品类数据总览</h2>
+  <div class="chart-container" style="overflow-x:auto">
+    <table class="overview-table" id="overview-table">
+      <thead><tr><th>品种</th><th>级别</th><th>分类</th><th>涨幅</th><th>中国地位</th><th>半导体制程环节</th></tr></thead>
+      <tbody id="overview-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="footer">
+  <p>数据来源：隆众资讯、海关总署、百川盈孚、SMM、SEMI、TECHCET、中国电子材料协会、各上市公司公告</p>
+  <p style="margin-top:.5rem;opacity:.6">数据截至2025年7月 | 仅供研究参考</p>
+</footer>
+
+<script>
+const CATEGORIES = {
+  l1_metal: {name:'一级：战略管制金属', icon:'🎯'},
+  l2_gas: {name:'二级：电子特气', icon:'💨'},
+  l3_wet: {name:'三级：湿电子化学品', icon:'💧'},
+  l3_photoresist: {name:'三级：光刻胶及配套', icon:'☀️'},
+  l3_substrate: {name:'三级：硅片与基板', icon:'🔷'},
+  l3_cmp: {name:'三级：CMP与靶材', icon:'⚙️'}
+};
+
+const LEVEL_NAMES = {1:'一级',2:'二级',3:'三级'};
+const LEVEL_CLASSES = {1:'level-1',2:'level-2',3:'level-3'};
+
+const ALL_MATERIALS = [
+  // 一级：战略管制金属
+  {key:'gallium', name:'镓', en:'Gallium', symbol:'Ga', cat:'l1_metal', level:1, change:98.3, color:'#FF4757', supply:'98%', use:'CVD/外延/功率器件', series:[100,118,125,130,135,140,145,150,155,160,175,185,195,198]},
+  {key:'germanium', name:'锗', en:'Germanium', symbol:'Ge', cat:'l1_metal', level:1, change:173.9, color:'#4ECDC4', supply:'67.9%', use:'光纤/SiGe外延', series:[100,110,115,120,125,130,135,140,150,160,170,230,260,274]},
+  {key:'antimony', name:'锑', en:'Antimony', symbol:'Sb', cat:'l1_metal', level:1, change:210, color:'#FFE66D', supply:'48%', use:'化合物半导体/阻燃', series:[100,105,110,115,120,125,130,150,180,200,250,280,300,310]},
+  {key:'tungsten', name:'钨', en:'Tungsten', symbol:'W', cat:'l1_metal', level:1, change:45, color:'#95E1D3', supply:'80%+', use:'金属栅极/接触孔', series:[null,null,null,null,null,null,100,105,110,115,120,130,140,145]},
+  {key:'rare_earth', name:'中重稀土', en:'Rare Earth', symbol:'RE', cat:'l1_metal', level:1, change:260, color:'#F38181', supply:'90%+', use:'永磁/抛光/CMP', series:[null,null,null,null,null,null,100,100,100,100,100,300,350,360]},
+  {key:'indium', name:'铟', en:'Indium', symbol:'In', cat:'l1_metal', level:1, change:45, color:'#AA96DA', supply:'60%', use:'ITO靶材/焊料', series:[null,null,null,null,null,null,100,102,105,108,120,130,140,145]},
+  {key:'bismuth', name:'铋', en:'Bismuth', symbol:'Bi', cat:'l1_metal', level:1, change:60, color:'#FCBAD3', supply:'75%', use:'低熔点焊料/散热', series:[null,null,null,null,null,null,100,102,105,110,125,140,155,160]},
+  {key:'molybdenum', name:'钼', en:'Molybdenum', symbol:'Mo', cat:'l1_metal', level:1, change:70, color:'#A8D8EA', supply:'40%', use:'接触层/阻挡层', series:[null,null,null,null,null,null,100,102,105,110,115,130,160,170]},
+
+  // 二级：电子特气
+  {key:'wf6', name:'六氟化钨', en:'Tungsten Hexafluoride', symbol:'WF6', cat:'l2_gas', level:2, change:232.7, color:'#FF6B6B', supply:'产能中船特气2000吨', use:'CVD成膜/3D NAND', series:[100,105,110,115,120,130,140,150,160,170,190,220,260,300]},
+  {key:'nf3', name:'三氟化氮', en:'Nitrogen Trifluoride', symbol:'NF3', cat:'l2_gas', level:2, change:35, color:'#FF9F43', supply:'国产化率60%', use:'蚀刻/清洗', series:[100,102,105,108,110,112,115,118,120,125,128,130,133,135]},
+  {key:'silane', name:'硅烷', en:'Silane', symbol:'SiH4', cat:'l2_gas', level:2, change:55, color:'#F368E0', supply:'国产化率40%', use:'CVD多晶硅/外延', series:[100,103,106,110,115,120,125,130,135,140,145,150,155,160]},
+  {key:'helium', name:'高纯氦气', en:'High Purity Helium', symbol:'He', cat:'l2_gas', level:2, change:120, color:'#00D2D3', supply:'进口依赖95%', use:'光刻/冷却/检漏', series:[100,98,96,95,94,93,92,91,90,95,110,140,180,220]},
+  {key:'hf_e', name:'电子级氟化氢', en:'Electronic HF', symbol:'HF', cat:'l2_gas', level:2, change:85, color:'#54A0FF', supply:'国产化率30%', use:'蚀刻/清洗', series:[100,105,110,115,120,125,130,140,150,160,170,180,185,190]},
+  {key:'litho_gas', name:'光刻气', en:'Lithography Gas', symbol:'Ar/Ne/Kr', cat:'l2_gas', level:2, change:65, color:'#5F27CD', supply:'进口依赖80%', use:'DUV/EUV光源', series:[100,102,105,108,110,112,115,118,120,125,130,140,155,165]},
+  {key:'phosphine', name:'磷烷', en:'Phosphine', symbol:'PH3', cat:'l2_gas', level:2, change:40, color:'#FF9FF3', supply:'兴福电子35吨/年', use:'离子注入掺杂', series:[100,102,105,108,110,112,115,118,120,122,125,128,130,135]},
+  {key:'diborane', name:'乙硼烷', en:'Diborane', symbol:'B2H6', cat:'l2_gas', level:2, change:30, color:'#48DBFB', supply:'国产化率<20%', use:'p型掺杂/外延', series:[100,102,105,108,110,112,115,118,120,122,125,128,130,132]},
+
+  // 三级：湿电子化学品
+  {key:'hf_wet', name:'电子级氢氟酸', en:'Electronic HF', symbol:'G5-HF', cat:'l3_wet', level:3, change:25, color:'#00D2D3', supply:'国产化率55%', use:'蚀刻/清洗', series:[100,102,105,108,110,112,115,118,120,122,125,128,130,132]},
+  {key:'h2so4', name:'电子级硫酸', en:'Electronic H2SO4', symbol:'G5-H2SO4', cat:'l3_wet', level:3, change:18, color:'#FF9F43', supply:'国产化率55%', use:'清洗/剥离', series:[100,102,104,106,108,110,112,114,116,118,120,122,124,126]},
+  {key:'h2o2', name:'电子级双氧水', en:'Electronic H2O2', symbol:'G5-H2O2', cat:'l3_wet', level:3, change:8, color:'#F368E0', supply:'国产化率55%', use:'清洗/氧化', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+  {key:'h3po4', name:'电子级磷酸', en:'Electronic H3PO4', symbol:'G5-H3PO4', cat:'l3_wet', level:3, change:12, color:'#54A0FF', supply:'兴福10万吨/年', use:'蚀刻/剥离', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+  {key:'nh3', name:'电子级氨水', en:'Electronic NH3', symbol:'G5-NH3', cat:'l3_wet', level:3, change:15, color:'#5F27CD', supply:'国产化率40%', use:'清洗/蚀刻', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+  {key:'developer', name:'显影液', en:'Developer', symbol:'DEV', cat:'l3_wet', level:3, change:-5, color:'#FF9FF3', supply:'国产化率<20%', use:'光刻图形显影', series:[100,99,98,97,96,95,94,93,92,91,90,89,88,87]},
+  {key:'etchant', name:'蚀刻液', en:'Etchant', symbol:'ETCH', cat:'l3_wet', level:3, change:10, color:'#48DBFB', supply:'国产化率<20%', use:'铜/铝蚀刻', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+
+  // 三级：光刻胶及配套
+  {key:'arf', name:'ArF光刻胶', en:'ArF Photoresist', symbol:'ArF', cat:'l3_photoresist', level:3, change:35, color:'#FF6B6B', supply:'国产化率<5%', use:'65-130nm逻辑', series:[100,102,105,108,110,112,115,118,120,122,125,128,130,133]},
+  {key:'krf', name:'KrF光刻胶', en:'KrF Photoresist', symbol:'KrF', cat:'l3_photoresist', level:3, change:28, color:'#FF9F43', supply:'国产化率<10%', use:'130-250nm', series:[100,102,104,106,108,110,112,114,116,118,120,122,124,126]},
+  {key:'gi', name:'g/i线光刻胶', en:'g/i-line PR', symbol:'g/i', cat:'l3_photoresist', level:3, change:15, color:'#F368E0', supply:'国产化率20%', use:'>350nm/封装', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+  {key:'euv', name:'EUV光刻胶', en:'EUV Photoresist', symbol:'EUV', cat:'l3_photoresist', level:3, change:60, color:'#00D2D3', supply:'国产化率<1%', use:'<7nm先进制程', series:[100,105,110,115,120,125,130,135,140,145,150,155,160,165]},
+  {key:'barc', name:'BARC/抗反射层', en:'BARC', symbol:'BARC', cat:'l3_photoresist', level:3, change:20, color:'#54A0FF', supply:'国产化率<10%', use:'光刻辅助层', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+
+  // 三级：硅片与基板
+  {key:'si_wafer', name:'半导体硅片', en:'Si Wafer', symbol:'Si', cat:'l3_substrate', level:3, change:22, color:'#FF6B6B', supply:'国产化率9%', use:'晶圆制造基底', series:[100,102,105,108,110,112,115,118,120,122,125,128,130,132]},
+  {key:'quartz', name:'高纯石英材料', en:'Quartz', symbol:'SiO2', cat:'l3_substrate', level:3, change:45, color:'#FF9F43', supply:'国产化率<20%', use:'石英坩埚/扩散管', series:[100,103,106,110,115,120,125,130,135,140,145,150,155,160]},
+  {key:'photomask', name:'光掩膜版', en:'Photomask', symbol:'Mask', cat:'l3_substrate', level:3, change:18, color:'#F368E0', supply:'国产化率<15%', use:'光刻图形转移', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+
+  // 三级：CMP与靶材
+  {key:'slurry', name:'CMP抛光液', en:'CMP Slurry', symbol:'Slurry', cat:'l3_cmp', level:3, change:25, color:'#00D2D3', supply:'国产化率20%', use:'平坦化抛光', series:[100,102,105,108,110,112,115,118,120,122,125,128,130,132]},
+  {key:'pad', name:'CMP抛光垫', en:'CMP Pad', symbol:'Pad', cat:'l3_cmp', level:3, change:15, color:'#54A0FF', supply:'国产化率20%', use:'抛光垫/承载', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]},
+  {key:'target', name:'溅射靶材', en:'Sputtering Target', symbol:'Target', cat:'l3_cmp', level:3, change:20, color:'#5F27CD', supply:'国产化率20%', use:'金属薄膜沉积', series:[100,101,102,103,104,105,106,107,108,109,110,111,112,113]}
+];
+
+const TIMELINE_LABELS = ['2023.06','2023.08','2023.10','2023.12','2024.02','2024.04','2024.06','2024.08','2024.10','2024.12','2025.02','2025.04','2025.06','2025.07'];
+
+const POLICIES = [
+  {date:'2023-07-03',title:'镓、锗出口管制',desc:'首次对半导体关键金属实施出口管制，打响上游反击第一枪'},
+  {date:'2024-08-15',title:'锑出口管制',desc:'锑及其化合物纳入管制清单，阻燃剂与半导体材料受限'},
+  {date:'2024-12-03',title:'对美全面禁止',desc:'镓、锗、锑、超硬材料对美出口原则上不予许可'},
+  {date:'2025-02-04',title:'钨、铟、钼、铋管制',desc:'五类战略金属纳入出口管制清单，六氟化钨成本飙升'},
+  {date:'2025-04-04',title:'中重稀土管制',desc:'钐、钆、铽、镝、镥、钪、钇等七类中重稀土实施管制'},
+  {date:'2026-03-01',title:'卡塔尔氦气危机',desc:'拉斯拉凡工业城遭袭，全球30-35%氦气产能瘫痪，高纯氦气价格暴涨'}
+];
+
+// Particle background
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let particlesArr = [];
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resize(); window.addEventListener('resize', resize);
+class P { constructor() { this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; this.vx = (Math.random()-0.5)*0.5; this.vy = (Math.random()-0.5)*0.5; this.size = Math.random()*2+0.5; this.opacity = Math.random()*0.5+0.2; } update() { this.x += this.vx; this.y += this.vy; if(this.x<0||this.x>canvas.width)this.vx*=-1; if(this.y<0||this.y>canvas.height)this.vy*=-1; } draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2); ctx.fillStyle = 'rgba(255,71,87,'+this.opacity+')'; ctx.fill(); } }
+for(let i=0;i<80;i++) particlesArr.push(new P());
+function animate() { ctx.clearRect(0,0,canvas.width,canvas.height); particlesArr.forEach(p=>{p.update();p.draw();}); for(let i=0;i<particlesArr.length;i++) for(let j=i+1;j<particlesArr.length;j++) { const dx=particlesArr[i].x-particlesArr[j].x, dy=particlesArr[i].y-particlesArr[j].y, dist=Math.sqrt(dx*dx+dy*dy); if(dist<150){ctx.beginPath();ctx.moveTo(particlesArr[i].x,particlesArr[i].y);ctx.lineTo(particlesArr[j].x,particlesArr[j].y);ctx.strokeStyle='rgba(255,71,87,'+(0.1*(1-dist/150))+')';ctx.lineWidth=0.5;ctx.stroke();} } requestAnimationFrame(animate); }
+animate();
+
+// Tabs
+const tabsEl = document.getElementById('tabs');
+Object.entries(CATEGORIES).forEach(([key,cat],i)=>{
+  const btn = document.createElement('div'); btn.className='tab'+(i===0?' active':''); btn.dataset.cat=key;
+  btn.textContent = cat.icon + ' ' + cat.name; btn.onclick = ()=>switchTab(key); tabsEl.appendChild(btn);
+});
+const allBtn = document.createElement('div'); allBtn.className='tab'; allBtn.textContent='📋 全部33个品种'; allBtn.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));allBtn.classList.add('active');renderCards('all');}; tabsEl.appendChild(allBtn);
+
+function switchTab(cat) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.cat===cat));
+  renderCards(cat);
+}
+
+function renderCards(cat) {
+  const grid = document.getElementById('cards-grid'); grid.innerHTML = '';
+  const items = cat === 'all' ? ALL_MATERIALS : ALL_MATERIALS.filter(m=>m.cat===cat);
+  items.forEach((m,i)=>{
+    const card = document.createElement('div'); card.className='card';
+    const up = m.change >= 0;
+    const badgeType = m.level === 1 ? '管制金属' : m.level === 2 ? '电子特气' : '电子化学品';
+    card.innerHTML = '<div class="card-header"><div><div class="card-name">'+m.name+'<span class="level-tag '+LEVEL_CLASSES[m.level]+'">'+LEVEL_NAMES[m.level]+'</span></div><div class="card-name-en">'+m.en+' ('+m.symbol+')</div></div><div class="card-symbol">'+m.symbol+'</div></div><div class="card-badge '+(up?'':'neg')+'">'+badgeType+'</div><div class="card-change '+(up?'up':'down')+'">'+(up?'+':'')+m.change.toFixed(1)+'%</div><div class="card-desc">'+m.use+'</div><div class="card-footer"><span>中国地位</span><span class="card-supply">'+m.supply+'</span></div>';
+    grid.appendChild(card); setTimeout(()=>card.classList.add('visible'), 50*i);
+  });
+}
+renderCards('l1_metal');
+
+// Main line chart - select representative materials from each category
+const mainChart = echarts.init(document.getElementById('main-chart'));
+const repKeys = ['gallium','wf6','helium','hf_wet','arf','si_wafer','slurry'];
+const seriesData = repKeys.map(key=>{
+  const m = ALL_MATERIALS.find(x=>x.key===key);
+  return {name:m.name, type:'line', data:m.series, smooth:true, symbol:'circle', symbolSize:4, lineStyle:{width:2.5,color:m.color}, itemStyle:{color:m.color}, areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:m.color+'25'},{offset:1,color:m.color+'00'}])}, emphasis:{focus:'series'}};
+});
+mainChart.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',backgroundColor:'#1a1a25',borderColor:'#333',textStyle:{color:'#e8e8e8'}},legend:{data:seriesData.map(s=>s.name),textStyle:{color:'#8888a0'},top:0,itemGap:15,itemWidth:20,itemHeight:10},grid:{left:'3%',right:'4%',bottom:'3%',top:'18%',containLabel:true},xAxis:{type:'category',boundaryGap:false,data:TIMELINE_LABELS,axisLine:{lineStyle:{color:'#333'}},axisLabel:{color:'#8888a0',fontSize:11},splitLine:{show:false}},yAxis:{type:'value',name:'价格指数',nameTextStyle:{color:'#8888a0'},axisLine:{lineStyle:{color:'#333'}},axisLabel:{color:'#8888a0'},splitLine:{lineStyle:{color:'#222233'}}},series:seriesData});
+
+// Bar chart
+const barChart = echarts.init(document.getElementById('bar-chart'));
+const sorted = [...ALL_MATERIALS].sort((a,b)=>b.change-a.change);
+barChart.setOption({backgroundColor:'transparent',tooltip:{trigger:'axis',backgroundColor:'#1a1a25',borderColor:'#333',textStyle:{color:'#e8e8e8'},formatter:function(p){return p[0].name+'<br/>累计涨幅: <span style="color:'+(p[0].value>=0?'#2ed573':'#ff4757')+';font-weight:bold">'+(p[0].value>=0?'+':'')+p[0].value+'%</span>';}},grid:{left:'18%',right:'8%',bottom:'3%',top:'5%',containLabel:true},xAxis:{type:'value',name:'涨幅 %',nameTextStyle:{color:'#8888a0'},axisLine:{lineStyle:{color:'#333'}},axisLabel:{color:'#8888a0',formatter:'{value}%'},splitLine:{lineStyle:{color:'#222233'}}},yAxis:{type:'category',data:sorted.map(m=>m.name),axisLine:{lineStyle:{color:'#333'}},axisLabel:{color:'#8888a0',fontSize:11}},series:[{type:'bar',data:sorted.map(m=>({value:m.change,itemStyle:{color:m.change>=0?'#2ed573':'#ff4757',borderRadius:m.change>=0?[0,4,4,0]:[4,0,0,4]}})),barWidth:'55%',label:{show:true,position:function(p){return p.value>=0?'right':'left';},formatter:function(p){return (p.value>=0?'+':'')+p.value+'%';},color:'#e8e8e8',fontSize:10}}]});
+
+// Pie chart - semiconductor material value distribution
+const pieChart = echarts.init(document.getElementById('pie-chart'));
+pieChart.setOption({backgroundColor:'transparent',tooltip:{trigger:'item',backgroundColor:'#1a1a25',borderColor:'#333',textStyle:{color:'#e8e8e8'},formatter:'{b}<br/>价值占比: <span style="color:#ff4757;font-weight:bold">{c}%</span>'},legend:{orient:'vertical',left:'left',textStyle:{color:'#8888a0'},itemWidth:14,itemHeight:14},series:[{type:'pie',radius:['40%','70%'],avoidLabelOverlap:false,itemStyle:{borderRadius:10,borderColor:'#0a0a0f',borderWidth:2},label:{show:true,color:'#e8e8e8',formatter:'{b}\n{c}%',fontSize:12},labelLine:{lineStyle:{color:'#444'}},data:[{name:'硅片',value:37,itemStyle:{color:'#FF4757'}},{name:'电子特气',value:13,itemStyle:{color:'#4ECDC4'}},{name:'光掩膜',value:12,itemStyle:{color:'#FFE66D'}},{name:'光刻胶',value:12,itemStyle:{color:'#F38181'}},{name:'CMP材料',value:7,itemStyle:{color:'#AA96DA'}},{name:'靶材',value:6,itemStyle:{color:'#54A0FF'}},{name:'湿电子化学品',value:5,itemStyle:{color:'#00D2D3'}},{name:'其他',value:8,itemStyle:{color:'#8888a0'}}]}]});
+
+// Timeline
+const timelineEl = document.getElementById('timeline');
+POLICIES.forEach(p=>{
+  const item = document.createElement('div'); item.className='timeline-item';
+  item.innerHTML = '<div class="timeline-date">'+p.date+'</div><div class="timeline-title">'+p.title+'</div><div class="timeline-desc">'+p.desc+'</div>';
+  timelineEl.appendChild(item); setTimeout(()=>item.classList.add('visible'), 50);
+});
+
+// Overview table
+const tbody = document.getElementById('overview-tbody');
+ALL_MATERIALS.forEach(m=>{
+  const tr = document.createElement('tr');
+  const up = m.change >= 0;
+  const supplyNum = parseFloat(m.supply.replace('+','').replace('%','')) || 0;
+  const supplyCls = m.supply.includes('国产化') ? (m.supply.includes('<5')||m.supply.includes('<1')||m.supply.includes('<10')||m.supply.includes('<15')||m.supply.includes('<20') ? 'cell-low' : 'cell-med') : (supplyNum >= 60 ? 'cell-high' : supplyNum >= 30 ? 'cell-med' : 'cell-low');
+  tr.innerHTML = '<td>'+m.name+'('+m.symbol+')</td><td><span class="level-tag '+LEVEL_CLASSES[m.level]+'">'+LEVEL_NAMES[m.level]+'</span></td><td>'+CATEGORIES[m.cat].icon+' '+CATEGORIES[m.cat].name.replace(/^.*：/,'')+'</td><td class="cell-'+(up?'up':'down')+'">'+(up?'+':'')+m.change.toFixed(1)+'%</td><td class="'+supplyCls+'">'+m.supply+'</td><td>'+m.use+'</td>';
+  tbody.appendChild(tr);
+});
+
+window.addEventListener('resize',()=>{ mainChart.resize(); barChart.resize(); pieChart.resize(); });
+
+const observer = new IntersectionObserver((entries)=>{ entries.forEach(entry=>{ if(entry.isIntersecting){ entry.target.classList.add('visible'); } }); },{threshold:0.1});
+document.querySelectorAll('.card, .timeline-item').forEach(el=>observer.observe(el));
+</script>
+</body>
+</html>
